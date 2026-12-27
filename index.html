@@ -114,6 +114,52 @@ const SURFACES=[
  {name:"雪地",mul:.72,tint:"rgba(255,255,255,.30)",tip:"雪地打滑，小心慢刹"}
 ];
 let surface=SURFACES[0];
+const WEATHER={"雨天湿滑":"rain","雪地":"snow","结冰路面":"ice","落叶路":"leaves","砂石路":"dust","泥泞路":"mud"};
+let wparts=[];
+function initWeather(){
+  wparts=[];
+  const type=WEATHER[surface.name]; if(!type)return;
+  const n=type==="rain"?130:type==="snow"?90:55;
+  for(let i=0;i<n;i++)wparts.push({x:Math.random(),y:Math.random(),v:.5+Math.random(),s:.6+Math.random()*1.1,r:Math.random()*6.28});
+}
+function drawWeather(now,dt){
+  const type=WEATHER[surface.name]; if(!type)return;
+  // 地面氛围：雨天反光、雪地/冰面雾气
+  if(type==="rain"){
+    ctx.save();ctx.globalAlpha=.16;ctx.fillStyle="#bfe3ff";
+    for(let i=0;i<7;i++){const x=W*(.18+i*.11);ctx.fillRect(x,H*.55,3,H*.4);}
+    ctx.restore();
+  }
+  if(type==="snow"||type==="ice"){
+    const g=ctx.createLinearGradient(0,H*.45,0,H);
+    g.addColorStop(0,"rgba(230,245,255,0)");g.addColorStop(1,"rgba(230,245,255,.34)");
+    ctx.fillStyle=g;ctx.fillRect(0,H*.45,W,H*.55);
+  }
+  for(const q of wparts){
+    q.y+=dt*q.v*(type==="rain"?.85:type==="snow"?.16:.3);
+    q.x+=dt*(type==="rain"?.06:type==="leaves"?.05:type==="dust"?.12:.015)*Math.sin(now/700+q.r);
+    if(q.y>1.02){q.y=-.02;q.x=Math.random();}
+    if(q.x>1.02)q.x=-.02; if(q.x<-.02)q.x=1.02;
+    const x=q.x*W,y=q.y*H;
+    if(type==="rain"){
+      ctx.strokeStyle="rgba(190,225,255,.75)";ctx.lineWidth=1.6;
+      ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-4,y+15*q.s);ctx.stroke();
+    }else if(type==="snow"||type==="ice"){
+      ctx.fillStyle=type==="ice"?"rgba(210,240,255,.9)":"rgba(255,255,255,.92)";
+      ctx.beginPath();ctx.arc(x,y,2.2*q.s,0,6.29);ctx.fill();
+    }else if(type==="leaves"){
+      ctx.save();ctx.translate(x,y);ctx.rotate(q.r+now/600);
+      ctx.fillStyle=q.r>3?"#e07b2a":"#c94f1e";
+      ctx.beginPath();ctx.ellipse(0,0,6*q.s,3*q.s,0,0,6.29);ctx.fill();ctx.restore();
+    }else if(type==="dust"){
+      ctx.fillStyle="rgba(215,185,140,.55)";
+      ctx.beginPath();ctx.arc(x,y,2.6*q.s,0,6.29);ctx.fill();
+    }else if(type==="mud"){
+      ctx.fillStyle="rgba(120,85,50,.7)";
+      ctx.beginPath();ctx.arc(x,H*.72+q.y*H*.26,2.4*q.s,0,6.29);ctx.fill();
+    }
+  }
+}
 let unlocked=[];
 try{unlocked=JSON.parse(localStorage.getItem("brakeSurfaces")||"[]");}catch(e){}
 function reset(){
@@ -125,7 +171,7 @@ function reset(){
   $("brakeBtn").style.visibility="visible";$("result").classList.remove("on");
   $("brakeBtn").disabled=false;
   $("brakeBtn").classList.remove("pressed");
-  surface=SURFACES[Math.floor(Math.random()*SURFACES.length)];
+  surface=SURFACES[Math.floor(Math.random()*SURFACES.length)];initWeather();
   document.querySelector("#title small").textContent="路面："+surface.name+" · "+surface.tip;
   $("hint").style.display="";
   $("warn").classList.remove("on");
@@ -625,7 +671,7 @@ function frame(now){
   drawCar();
   drawParticles(dt);
   if(surface.tint){ctx.fillStyle=surface.tint;ctx.fillRect(0,H*0.335,W,H*0.665);}
-  drawSpeedFx(now);
+  drawSpeedFx(now);drawWeather(now,dt);
   ctx.restore();
 }
 
